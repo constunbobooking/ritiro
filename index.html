@@ -293,6 +293,42 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
   font-size:14px;padding:8px 10px;
   border:0.5px solid var(--border);border-radius:var(--radius-sm);
   background:var(--white);font-family:var(--font);flex:1;}
+
+/* ══════════════════════════════════════════════════════════
+   NUOVO: vista cittadino (bilingue, senza login) + calendario
+   ══════════════════════════════════════════════════════════ */
+#citizen-view{display:none;max-width:480px;width:100%;background:var(--white);
+  border-radius:var(--radius);overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);}
+.cv-panel{padding:20px;}
+.cv-sec-title{font-size:13px;font-weight:700;color:var(--gray);text-transform:uppercase;
+  letter-spacing:.05em;margin-bottom:12px;}
+.cv-cal-month{font-size:15px;font-weight:700;text-align:center;margin-bottom:8px;text-transform:capitalize;}
+.cv-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:16px;}
+.cv-cal-head{font-size:10px;font-weight:700;color:var(--lgray);text-align:center;padding:4px 0;text-transform:uppercase;}
+.cv-cal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  border-radius:8px;font-size:13px;font-weight:500;border:1.5px solid transparent;}
+.cv-cal-day.empty{background:transparent;}
+.cv-cal-day.past,.cv-cal-day.closed{color:#ccc;background:var(--bg);cursor:not-allowed;text-decoration:line-through;}
+.cv-cal-day.open{color:#1a1a2e;background:var(--white);border-color:var(--border);cursor:pointer;}
+.cv-cal-day.open:hover{border-color:var(--red);background:var(--red-light);color:var(--red);}
+.cv-cal-day.sel{background:var(--red);color:var(--white);border-color:var(--red);font-weight:700;}
+.cv-time-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-bottom:10px;}
+.cv-ts{padding:10px 4px;border:0.5px solid var(--border);border-radius:var(--radius-sm);
+  font-size:13px;text-align:center;cursor:pointer;background:var(--white);}
+.cv-ts:hover{border-color:var(--red);color:var(--red);}
+.cv-ts.sel{background:var(--red);color:var(--white);border-color:var(--red);font-weight:700;}
+.cv-ts.full{color:var(--lgray);background:var(--bg);cursor:not-allowed;text-decoration:line-through;}
+.cv-ar{direction:rtl;text-align:right;font-family:var(--font);}
+.cv-doc-card{background:var(--bg);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:16px;}
+.cv-doc-row{display:flex;justify-content:space-between;padding:5px 0;font-size:14px;}
+.cv-doc-row span:first-child{color:var(--gray);}
+.cv-doc-row span:last-child{font-weight:600;color:#1a1a2e;}
+
+/* Admin: config fasce orarie ritiro */
+.slot-cfg-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.slot-cfg-row label{font-size:13px;color:var(--gray);min-width:110px;}
+.slot-cfg-row input{font-size:14px;padding:8px 10px;border:0.5px solid var(--border);
+  border-radius:var(--radius-sm);background:var(--white);width:110px;}
 </style>
 </head>
 <body>
@@ -314,7 +350,24 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
     </button>
   </div>
 </div>
-<div class="app">
+
+<!-- ══════════════════════════════════════════════════════════
+     NUOVO: vista cittadino — niente password, si apre solo con
+     ?rt=<codice> nell'URL (link ricevuto via email)
+     ══════════════════════════════════════════════════════════ -->
+<div id="citizen-view">
+  <div class="hdr">
+    <img src="https://drive.google.com/thumbnail?id=16Yh2nkcED-hnDSjjiZi67M7tUcOauQJh&sz=w200" alt="Logo">
+    <div class="hdr-title">قنصلية تونس ببولونيا</div>
+    <div class="hdr-title" style="font-size:13px;font-weight:600;">Consolato di Tunisia a Bologna</div>
+    <div class="hdr-sub">حجز موعد السحب | Prenota il ritiro</div>
+  </div>
+  <div class="cv-panel" id="cv-content">
+    <div style="text-align:center;padding:30px 0;"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<div class="app" id="staff-app">
 
 <!-- Header -->
 <div class="hdr">
@@ -340,6 +393,9 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
   </div>
   <div class="tab" onclick="showTab('edit')" id="tab-edit">
     <i class="ti ti-edit"></i>تعديل
+  </div>
+  <div class="tab" onclick="showTab('bookings')" id="tab-bookings">
+    <i class="ti ti-calendar-event"></i>حجوزات
   </div>
 </div>
 
@@ -569,6 +625,43 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
   <div id="edit-form-wrap"></div>
 </div>
 
+<!-- ═══════════════════════════════════════════════ -->
+<!-- TAB 6 (NUOVA): حجوزات — Config fasce orarie + prenotazioni cittadini -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="panel" id="panel-bookings">
+  <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:16px;">
+    إعدادات مواعيد السحب
+  </div>
+  <div class="slot-cfg-row">
+    <label>من الساعة / Dalle</label>
+    <input type="time" id="cfg-start" value="13:00">
+  </div>
+  <div class="slot-cfg-row">
+    <label>إلى الساعة / Alle</label>
+    <input type="time" id="cfg-end" value="14:30">
+  </div>
+  <div class="slot-cfg-row">
+    <label>مدة الحصة (د) / Durata (min)</label>
+    <input type="number" id="cfg-duration" value="30" min="5" max="120" step="5">
+  </div>
+  <div class="slot-cfg-row">
+    <label>الحد الأقصى / Max per slot</label>
+    <input type="number" id="cfg-max" value="5" min="1" max="50">
+  </div>
+  <button class="btn btn-red" onclick="salvaSlotCfg()">
+    <i class="ti ti-device-floppy"></i> حفظ الإعدادات
+  </button>
+  <div id="slotcfg-result"></div>
+
+  <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin:22px 0 12px;">
+    الحجوزات الحالية
+  </div>
+  <button class="btn btn-outline" onclick="loadBookings()" style="margin-bottom:12px;">
+    <i class="ti ti-refresh"></i> تحديث
+  </button>
+  <div id="bookings-list" class="doc-list"></div>
+</div>
+
 </div><!-- /app -->
 
 
@@ -607,6 +700,261 @@ const SERVIZI = {
   DOC: 'وثيقة أخرى',
 };
 
+// ══════════════════════════════════════════════════════════════
+// NUOVO: VISTA CITTADINO — attivata da ?rt=<codice> nell'URL
+// ══════════════════════════════════════════════════════════════
+const MESI_AR = ['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const MESI_IT = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const GIORNI_AR = ['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+let cvDoc = null, cvSlotCfg = null, cvSelDate = null, cvSelTime = null;
+
+function checkCitizenMode(){
+  const params = new URLSearchParams(window.location.search);
+  const rt = params.get('rt');
+  if(!rt) return false;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('staff-app').style.display = 'none';
+  document.getElementById('citizen-view').style.display = 'block';
+  loadCitizenDoc(rt);
+  return true;
+}
+
+async function loadCitizenDoc(codice){
+  const content = document.getElementById('cv-content');
+  try {
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_get&codice=' + encodeURIComponent(codice) + '&_ts=' + Date.now(), { cache:'no-store' });
+    const d = await r.json();
+    if(!d.ok || !d.doc){
+      content.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i>
+        <div><div class="cv-ar">لم يُعثر على الوثيقة بهذا الرمز.</div>
+        <div>Documento non trovato con questo codice.</div></div></div>`;
+      return;
+    }
+    cvDoc = d.doc;
+    if(cvDoc.stato === 'consegnato'){
+      content.innerHTML = `<div class="alert alert-ok"><i class="ti ti-check"></i>
+        <div><div class="cv-ar">تم استلام هذه الوثيقة بالفعل.</div>
+        <div>Questo documento è già stato ritirato.</div></div></div>`;
+      return;
+    }
+    const cfgRes = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
+    const cfgData = await cfgRes.json();
+    cvSlotCfg = cfgData.ok ? cfgData.cfg : { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
+    renderCitizenView();
+  } catch(e){
+    content.innerHTML = `<div class="alert alert-err"><i class="ti ti-wifi-off"></i>
+      <div><div class="cv-ar">خطأ في الاتصال. حاول مجدداً.</div>
+      <div>Errore di connessione. Riprova.</div></div></div>`;
+  }
+}
+
+function renderCitizenView(){
+  const content = document.getElementById('cv-content');
+  const gia = cvDoc.data_prenotata ? `
+    <div class="alert alert-info"><i class="ti ti-info-circle"></i>
+      <div><div class="cv-ar">لديك بالفعل موعد محجوز: ${cvDoc.data_prenotata} — ${cvDoc.ora_prenotata}. يمكنك تغييره أدناه.</div>
+      <div>Hai già un appuntamento: ${cvDoc.data_prenotata} — ${cvDoc.ora_prenotata}. Puoi cambiarlo qui sotto.</div></div>
+    </div>` : '';
+  content.innerHTML = `
+    <div class="cv-doc-card">
+      <div class="cv-doc-row"><span>الوثيقة / Documento</span><span style="font-family:var(--mono);">${cvDoc.codice}</span></div>
+    </div>
+    ${gia}
+    <div class="cv-sec-title">
+      <span class="cv-ar">اختر اليوم</span> / Scegli il giorno
+    </div>
+    <div id="cv-cal"></div>
+    <div class="cv-sec-title" style="margin-top:14px;">
+      <span class="cv-ar">اختر الوقت</span> / Scegli l'orario
+    </div>
+    <div class="cv-time-grid" id="cv-slots"><div style="font-size:13px;color:var(--lgray);">اختر يوماً أولاً / Scegli prima un giorno</div></div>
+    <button class="btn btn-red" id="cv-confirm" onclick="confirmCitizenBooking()" disabled>
+      <i class="ti ti-check"></i> تأكيد الموعد / Conferma appuntamento
+    </button>
+    <div id="cv-result"></div>
+  `;
+  renderCitizenCalendar();
+}
+
+function renderCitizenCalendar(){
+  const cal = document.getElementById('cv-cal');
+  cal.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  // Mostra 30 giorni a partire da oggi (esclude domenica/lunedì, coerente
+  // con l'orario del consolato Mar-Sab — se cambia va aggiornato qui)
+  const GIORNI_CHIUSI = [0,1]; // 0=domenica, 1=lunedì
+
+  for(let m=0; m<2; m++){
+    const first = new Date(today.getFullYear(), today.getMonth()+m, 1);
+    const year = first.getFullYear(), month = first.getMonth();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const wrap = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'cv-cal-month';
+    title.textContent = MESI_IT[month] + ' ' + year;
+    wrap.appendChild(title);
+    const grid = document.createElement('div');
+    grid.className = 'cv-cal-grid';
+    ['D','L','M','M','G','V','S'].forEach(h=>{
+      const hd = document.createElement('div'); hd.className='cv-cal-head'; hd.textContent=h; grid.appendChild(hd);
+    });
+    const startDow = first.getDay();
+    for(let i=0;i<startDow;i++){ const e=document.createElement('div'); e.className='cv-cal-day empty'; grid.appendChild(e); }
+    for(let d=1; d<=daysInMonth; d++){
+      const date = new Date(year, month, d); date.setHours(0,0,0,0);
+      const iso = date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+      const cell = document.createElement('div');
+      cell.textContent = d;
+      if(date <= today || GIORNI_CHIUSI.includes(date.getDay())){
+        cell.className = 'cv-cal-day closed';
+      } else {
+        cell.className = 'cv-cal-day open';
+        cell.onclick = () => {
+          document.querySelectorAll('.cv-cal-day').forEach(x=>x.classList.remove('sel'));
+          cell.classList.add('sel');
+          cvSelDate = iso; cvSelTime = null;
+          document.getElementById('cv-confirm').disabled = true;
+          loadCitizenSlots(iso);
+        };
+      }
+      grid.appendChild(cell);
+    }
+    wrap.appendChild(grid);
+    cal.appendChild(wrap);
+  }
+}
+
+function timeToMin(s){ const [h,m]=s.split(':').map(Number); return h*60+m; }
+function minToTime(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+
+async function loadCitizenSlots(iso){
+  const box = document.getElementById('cv-slots');
+  box.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_slots_status&data=' + iso + '&_ts=' + Date.now(), { cache:'no-store' });
+    const d = await r.json();
+    const counts = d.ok ? d.counts : {};
+    const cfg = cvSlotCfg;
+    const startM = timeToMin(cfg.start), endM = timeToMin(cfg.end), dur = cfg.duration || 30;
+    const slots = [];
+    for(let t=startM; t+dur<=endM; t+=dur) slots.push(minToTime(t));
+    if(!slots.length){ box.innerHTML = '<div style="font-size:13px;color:var(--lgray);">لا توجد مواعيد متاحة</div>'; return; }
+    box.innerHTML = '';
+    slots.forEach(s=>{
+      const occ = counts[s] || 0;
+      const full = occ >= (cfg.maxPerSlot||5);
+      const el = document.createElement('div');
+      el.className = 'cv-ts' + (full ? ' full' : '');
+      el.textContent = s;
+      if(!full){
+        el.onclick = () => {
+          document.querySelectorAll('.cv-ts').forEach(x=>x.classList.remove('sel'));
+          el.classList.add('sel');
+          cvSelTime = s;
+          document.getElementById('cv-confirm').disabled = false;
+        };
+      }
+      box.appendChild(el);
+    });
+  } catch(e){
+    box.innerHTML = '<div style="font-size:13px;color:var(--red);">خطأ في التحميل</div>';
+  }
+}
+
+async function confirmCitizenBooking(){
+  if(!cvSelDate || !cvSelTime || !cvDoc) return;
+  const btn = document.getElementById('cv-confirm');
+  const res = document.getElementById('cv-result');
+  btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>';
+  try {
+    const r = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      body: JSON.stringify({ action:'ritiro_book', codice: cvDoc.codice, data: cvSelDate, ora: cvSelTime })
+    });
+    const text = await r.text();
+    let d; try { d = JSON.parse(text); } catch(e){ d = { ok:true }; }
+    if(d.ok){
+      document.getElementById('cv-content').innerHTML = `
+        <div class="alert alert-ok"><i class="ti ti-check"></i>
+          <div>
+            <div class="cv-ar">تم تأكيد موعدكم بنجاح! ✅<br>${cvSelDate} — ${cvSelTime}</div>
+            <div>Appuntamento confermato! ✅<br>${cvSelDate} — ${cvSelTime}</div>
+          </div>
+        </div>`;
+    } else {
+      res.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i> ${d.error||'Errore'}</div>`;
+      btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> تأكيد الموعد / Conferma appuntamento';
+    }
+  } catch(e){
+    res.innerHTML = `<div class="alert alert-err"><i class="ti ti-wifi-off"></i> Errore di connessione</div>`;
+    btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> تأكيد الموعد / Conferma appuntamento';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// NUOVO: TAB ADMIN — Config fasce orarie + lista prenotazioni
+// ══════════════════════════════════════════════════════════════
+async function loadSlotCfgAdmin(){
+  try {
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
+    const d = await r.json();
+    if(d.ok && d.cfg){
+      document.getElementById('cfg-start').value = d.cfg.start || '13:00';
+      document.getElementById('cfg-end').value = d.cfg.end || '14:30';
+      document.getElementById('cfg-duration').value = d.cfg.duration || 30;
+      document.getElementById('cfg-max').value = d.cfg.maxPerSlot || 5;
+    }
+  } catch(e){ console.warn('loadSlotCfgAdmin:', e); }
+}
+
+async function salvaSlotCfg(){
+  const cfg = {
+    start: document.getElementById('cfg-start').value,
+    end: document.getElementById('cfg-end').value,
+    duration: parseInt(document.getElementById('cfg-duration').value) || 30,
+    maxPerSlot: parseInt(document.getElementById('cfg-max').value) || 5,
+  };
+  const res = document.getElementById('slotcfg-result');
+  res.innerHTML = '<div class="alert alert-info"><div class="spinner"></div> جارٍ الحفظ...</div>';
+  try {
+    const r = await fetch(SCRIPT_URL, {
+      method:'POST', redirect:'follow',
+      body: JSON.stringify({ action:'ritiro_slotcfg_save', cfg })
+    });
+    const text = await r.text();
+    let d; try { d = JSON.parse(text); } catch(e){ d = { ok:true }; }
+    res.innerHTML = d.ok
+      ? `<div class="alert alert-ok"><i class="ti ti-check"></i> تم الحفظ! ✅</div>`
+      : `<div class="alert alert-err"><i class="ti ti-alert-circle"></i> ${d.error||'خطأ'}</div>`;
+  } catch(e){
+    res.innerHTML = `<div class="alert alert-err"><i class="ti ti-wifi-off"></i> خطأ في الاتصال</div>`;
+  }
+}
+
+async function loadBookings(){
+  const list = document.getElementById('bookings-list');
+  list.innerHTML = '<div style="text-align:center;padding:20px;"><div class="spinner"></div></div>';
+  try {
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_bookings&_ts=' + Date.now(), { cache:'no-store' });
+    const d = await r.json();
+    const bookings = d.ok ? (d.bookings||[]) : [];
+    if(!bookings.length){ list.innerHTML = '<div class="empty"><i class="ti ti-calendar-off"></i>لا توجد حجوزات</div>'; return; }
+    bookings.sort((a,b)=> (a.data_prenotata+a.ora_prenotata).localeCompare(b.data_prenotata+b.ora_prenotata));
+    list.innerHTML = bookings.map(b => `
+      <div class="doc-item">
+        <div class="doc-code">${b.codice.split('-').pop()}</div>
+        <div class="doc-info">
+          <div class="doc-name">${b.nome||''}</div>
+          <div class="doc-meta">${b.data_prenotata} — ${b.ora_prenotata}</div>
+        </div>
+        <div class="doc-pos">${b.stato==='consegnato'?'✅':'⏳'}</div>
+      </div>`).join('');
+  } catch(e){
+    list.innerHTML = '<div class="alert alert-err"><i class="ti ti-wifi-off"></i> خطأ في الاتصال</div>';
+  }
+}
+
 // ── TABS ──────────────────────────────────────────────────────
 function showTab(tab) {
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
@@ -615,6 +963,7 @@ function showTab(tab) {
   document.getElementById('tab-'+tab).classList.add('active');
   if(tab==='list') { loadDocs(); }
   if(tab==='shelves') { loadShelves(); }
+  if(tab==='bookings') { loadSlotCfgAdmin(); loadBookings(); }
 }
 
 // ── CARICA DOCUMENTI ──────────────────────────────────────────
@@ -882,6 +1231,11 @@ async function cercaDocumento() {
             <span class="rc-lbl">الموضع</span>
             <span class="rc-val"><span class="pos-badge ${isConsegnato?'consegnato':''}">${doc.posizione||'—'}</span></span>
           </div>
+          ${doc.data_prenotata ? `
+          <div class="rc-row">
+            <span class="rc-lbl">موعد السحب المحجوز</span>
+            <span class="rc-val">${doc.data_prenotata} — ${doc.ora_prenotata||''}</span>
+          </div>` : ''}
           ${isConsegnato ? `
           <div class="rc-row">
             <span class="rc-lbl">تاريخ التسليم</span>
@@ -1298,7 +1652,9 @@ if ('serviceWorker' in navigator) {
 }
 
 // ── INIT ──────────────────────────────────────────────────────
-loadDocs();
+if(!checkCitizenMode()){
+  loadDocs();
+}
 
 // Abilita bottone camera step2 quando step1 è completato
 const _origConfermaPosizione = confermaPosizione;
