@@ -827,13 +827,10 @@ async function _handleCitizenDocResponse(d){
       <div>Questo documento è già stato ritirato.</div></div></div>`;
     return;
   }
-  try {
-    const cfgRes = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
-    const cfgData = await cfgRes.json();
-    cvSlotCfg = cfgData.ok ? cfgData.cfg : { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
-  } catch(e){
-    cvSlotCfg = { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
-  }
+  // La configurazione fasce orarie arriva già insieme a questa risposta
+  // (risparmia una seconda chiamata al server, dimezzando l'attesa specie
+  // al "risveglio" di Apps Script dopo un periodo di inattività).
+  cvSlotCfg = d.cfg || { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
   renderCitizenView();
 }
 
