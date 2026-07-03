@@ -326,6 +326,19 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
 
 /* Admin: config fasce orarie ritiro */
 .slot-cfg-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.days-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin-bottom:12px;}
+.day-toggle{border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:9px 4px;
+  text-align:center;cursor:pointer;font-size:13px;color:var(--gray);background:var(--white);user-select:none;}
+.day-toggle.on{background:var(--red);color:#fff;border-color:var(--red);font-weight:700;}
+.holiday-row{display:flex;align-items:center;gap:7px;margin-bottom:6px;}
+.holiday-row input[type=date]{font-size:13px;padding:7px 9px;border:0.5px solid var(--border);
+  border-radius:var(--radius-sm);background:var(--white);color:#1a1a2e;}
+.holiday-row input[type=text]{flex:1;font-size:13px;padding:7px 9px;border:0.5px solid var(--border);
+  border-radius:var(--radius-sm);background:var(--white);color:#1a1a2e;}
+.del-btn{background:none;border:0.5px solid var(--border);border-radius:var(--radius-sm);
+  padding:6px 10px;cursor:pointer;color:var(--lgray);font-size:13px;}
+.add-btn{background:none;border:0.5px dashed var(--border-secondary,#ccc);border-radius:var(--radius-sm);
+  padding:9px 16px;cursor:pointer;color:var(--gray);font-size:13px;width:100%;margin-top:4px;margin-bottom:8px;}
 .slot-cfg-row label{font-size:13px;color:var(--gray);min-width:110px;}
 .slot-cfg-row input{font-size:14px;padding:8px 10px;border:0.5px solid var(--border);
   border-radius:var(--radius-sm);background:var(--white);width:110px;}
@@ -678,6 +691,19 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
 <!-- ═══════════════════════════════════════════════ -->
 <div class="panel" id="panel-bookings">
   <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin-bottom:16px;">
+    <i class="ti ti-calendar-week"></i> أيام العمل / Giorni lavorativi
+  </div>
+  <div class="days-grid" id="cfg-weekday-grid"></div>
+
+  <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin:22px 0 12px;">
+    <i class="ti ti-calendar-off"></i> إغلاق خاص / Chiusure speciali
+  </div>
+  <div id="cfg-holidays-list"></div>
+  <button class="add-btn" onclick="addHolidayRitiro()">
+    <i class="ti ti-plus"></i> إضافة إغلاق / Aggiungi chiusura
+  </button>
+
+  <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin:22px 0 12px;">
     إعدادات مواعيد السحب
   </div>
   <div class="slot-cfg-row">
@@ -866,9 +892,11 @@ function renderCitizenCalendar(){
   const cal = document.getElementById('cv-cal');
   cal.innerHTML = '';
   const today = new Date(); today.setHours(0,0,0,0);
-  // Mostra 30 giorni a partire da oggi (esclude domenica/lunedì, coerente
-  // con l'orario del consolato Mar-Sab — se cambia va aggiornato qui)
-  const GIORNI_CHIUSI = [0,1]; // 0=domenica, 1=lunedì
+  // Giorni lavorativi e festività ora arrivano dalla configurazione admin
+  // (تحديد الأيام والعطل في تبويب "حجوزات") — non più valori fissi nel codice.
+  const workdays = (cvSlotCfg.workdays && cvSlotCfg.workdays.length) ? cvSlotCfg.workdays : [2,3,4,5];
+  const holidays = cvSlotCfg.holidays || [];
+  const isHoliday = (iso) => holidays.some(h => h.date === iso);
 
   for(let m=0; m<2; m++){
     const first = new Date(today.getFullYear(), today.getMonth()+m, 1);
@@ -891,7 +919,7 @@ function renderCitizenCalendar(){
       const iso = date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
       const cell = document.createElement('div');
       cell.textContent = d;
-      if(date <= today || GIORNI_CHIUSI.includes(date.getDay())){
+      if(date <= today || !workdays.includes(date.getDay()) || isHoliday(iso)){
         cell.className = 'cv-cal-day closed';
       } else {
         cell.className = 'cv-cal-day open';
@@ -981,6 +1009,11 @@ async function confirmCitizenBooking(){
 // ══════════════════════════════════════════════════════════════
 // NUOVO: TAB ADMIN — Config fasce orarie + lista prenotazioni
 // ══════════════════════════════════════════════════════════════
+let cfgWorkdays = [2,3,4,5]; // predefinito: martedì-venerdì (0=domenica..6=sabato)
+let cfgHolidays = []; // [{date:'yyyy-MM-dd', label:'...'}]
+
+const GIORNI_AR_ADMIN = ['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+
 async function loadSlotCfgAdmin(){
   try {
     const r = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
@@ -990,8 +1023,46 @@ async function loadSlotCfgAdmin(){
       document.getElementById('cfg-end').value = d.cfg.end || '14:30';
       document.getElementById('cfg-duration').value = d.cfg.duration || 30;
       document.getElementById('cfg-max').value = d.cfg.maxPerSlot || 5;
+      cfgWorkdays = (d.cfg.workdays && d.cfg.workdays.length) ? d.cfg.workdays : [2,3,4,5];
+      cfgHolidays = d.cfg.holidays || [];
     }
   } catch(e){ console.warn('loadSlotCfgAdmin:', e); }
+  renderWeekdayGrid();
+  renderHolidaysRitiro();
+}
+
+function renderWeekdayGrid(){
+  const grid = document.getElementById('cfg-weekday-grid');
+  grid.innerHTML = '';
+  [0,1,2,3,4,5,6].forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'day-toggle' + (cfgWorkdays.includes(d) ? ' on' : '');
+    el.textContent = GIORNI_AR_ADMIN[d];
+    el.onclick = () => {
+      cfgWorkdays = cfgWorkdays.includes(d) ? cfgWorkdays.filter(x=>x!==d) : [...cfgWorkdays, d];
+      el.classList.toggle('on');
+    };
+    grid.appendChild(el);
+  });
+}
+
+function renderHolidaysRitiro(){
+  const list = document.getElementById('cfg-holidays-list');
+  list.innerHTML = '';
+  cfgHolidays.forEach((h, i) => {
+    const row = document.createElement('div');
+    row.className = 'holiday-row';
+    row.innerHTML =
+      `<input type="date" value="${h.date}" onchange="cfgHolidays[${i}].date=this.value">` +
+      `<input type="text" value="${h.label||''}" placeholder="الوصف / Descrizione" onchange="cfgHolidays[${i}].label=this.value">` +
+      `<button class="del-btn" onclick="cfgHolidays.splice(${i},1);renderHolidaysRitiro()"><i class="ti ti-trash"></i></button>`;
+    list.appendChild(row);
+  });
+}
+
+function addHolidayRitiro(){
+  cfgHolidays.push({ date: new Date().toISOString().split('T')[0], label: '' });
+  renderHolidaysRitiro();
 }
 
 async function salvaSlotCfg(){
@@ -1000,6 +1071,8 @@ async function salvaSlotCfg(){
     end: document.getElementById('cfg-end').value,
     duration: parseInt(document.getElementById('cfg-duration').value) || 30,
     maxPerSlot: parseInt(document.getElementById('cfg-max').value) || 5,
+    workdays: cfgWorkdays,
+    holidays: cfgHolidays,
   };
   const res = document.getElementById('slotcfg-result');
   res.innerHTML = '<div class="alert alert-info"><div class="spinner"></div> جارٍ الحفظ...</div>';
@@ -1088,7 +1161,7 @@ function showTab(tab) {
 // ── CARICA DOCUMENTI ──────────────────────────────────────────
 async function loadDocs() {
   try {
-    const r = await fetch(SCRIPT_URL + '?action=ritiro_list');
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_list&_ts=' + Date.now(), { cache:'no-store' });
     const d = await r.json();
     if(d.ok) { docs = d.docs || []; renderList(); }
   } catch(e) {
@@ -1144,7 +1217,7 @@ async function loadShelves() {
   grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;">
     <div class="spinner"></div></div>`;
   try {
-    const r = await fetch(SCRIPT_URL + '?action=ritiro_list');
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_list&_ts=' + Date.now(), { cache:'no-store' });
     const d = await r.json();
     if(d.ok) { docs = d.docs || []; }
   } catch(e) { /* usa cache locale già presente in docs */ }
@@ -1203,7 +1276,7 @@ async function cercaPerModifica() {
   if(!code) return;
   wrap.innerHTML = '<div class="alert alert-info"><div class="spinner"></div> جارٍ البحث...</div>';
   try {
-    const r = await fetch(SCRIPT_URL + `?action=ritiro_get&codice=${encodeURIComponent(code)}`);
+    const r = await fetch(SCRIPT_URL + `?action=ritiro_get&codice=${encodeURIComponent(code)}&_ts=${Date.now()}`, { cache:'no-store' });
     const d = await r.json();
     if(!d.ok || !d.doc) {
       wrap.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i> لم يُعثر على الوثيقة بهذا الرمز.</div>`;
@@ -1318,7 +1391,7 @@ async function cercaDocumento() {
   if(!code) return;
   res.innerHTML = '<div class="alert alert-info"><div class="spinner"></div> جارٍ البحث...</div>';
   try {
-    const r = await fetch(SCRIPT_URL + `?action=ritiro_get&codice=${encodeURIComponent(code)}`);
+    const r = await fetch(SCRIPT_URL + `?action=ritiro_get&codice=${encodeURIComponent(code)}&_ts=${Date.now()}`, { cache:'no-store' });
     const d = await r.json();
     if(!d.ok || !d.doc) {
       res.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i> لم يُعثر على الوثيقة بهذا الرمز.</div>`;
@@ -1642,7 +1715,7 @@ async function verificaLogin() {
   if (!pwd) return;
   err.style.display = 'none';
   try {
-    const r = await fetch(SCRIPT_URL + `?action=check_password&pwd=${encodeURIComponent(pwd)}`);
+    const r = await fetch(SCRIPT_URL + `?action=check_password&pwd=${encodeURIComponent(pwd)}&_ts=${Date.now()}`, { cache:'no-store' });
     const d = await r.json();
     if (d.ok) {
       isAuthenticated = true;
