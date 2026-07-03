@@ -1,5 +1,5 @@
 {
-  "name": "استلام الوثائق — قنصلية تونس ببولونيا",
+  "name": "استلام الوثائق",
   "short_name": "استلام",
   "description": "Gestione ritiro documenti consolato",
   "start_url": "/ritiro/",
@@ -13,7 +13,7 @@
   "icons": [
     {
       "src": "https://drive.google.com/thumbnail?id=16Yh2nkcED-hnDSjjiZi67M7tUcOauQJh&sz=w192",
-      "sizes": "192x192",
+      "sizes": "140x140",
       "type": "image/png",
       "purpose": "any maskable"
     },
