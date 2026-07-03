@@ -297,7 +297,7 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
 /* ══════════════════════════════════════════════════════════
    NUOVO: vista cittadino (bilingue, senza login) + calendario
    ══════════════════════════════════════════════════════════ */
-#citizen-view{display:none;max-width:480px;width:100%;background:var(--white);
+#citizen-view{display:block;max-width:480px;width:100%;background:var(--white);
   border-radius:var(--radius);overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);}
 .cv-panel{padding:20px;}
 .cv-sec-title{font-size:13px;font-weight:700;color:var(--gray);text-transform:uppercase;
@@ -333,13 +333,14 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
 </head>
 <body>
 
-<!-- Login screen -->
-<div class="login-screen" id="login-screen">
+<!-- Login screen (Admin) — nascosta di default, si apre solo cliccando il
+     bottone Admin nell'intestazione della vista cittadino -->
+<div class="login-screen hidden" id="login-screen">
   <img class="login-logo"
     src="https://drive.google.com/thumbnail?id=16Yh2nkcED-hnDSjjiZi67M7tUcOauQJh&sz=w200"
     alt="Logo">
   <div class="login-title">قنصلية تونس ببولونيا</div>
-  <div class="login-sub">تسليم الوثائق | Consegna Documenti</div>
+  <div class="login-sub">لوحة الإدارة | Pannello Amministrazione</div>
   <div class="login-box">
     <label>أدخل كلمة المرور / Inserisci la password</label>
     <input type="password" id="login-pwd" placeholder="••••••"
@@ -348,26 +349,68 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
     <button class="btn btn-red" onclick="verificaLogin()">
       <i class="ti ti-lock-open"></i> دخول
     </button>
+    <button class="btn btn-outline" onclick="chiudiLoginAdmin()" style="margin-top:8px;">
+      <i class="ti ti-x"></i> إلغاء / Annulla
+    </button>
   </div>
 </div>
 
 <!-- ══════════════════════════════════════════════════════════
-     NUOVO: vista cittadino — niente password, si apre solo con
-     ?rt=<codice> nell'URL (link ricevuto via email)
+     VISTA CITTADINO — vista predefinita, niente password.
+     Si apre automaticamente sul calendario se l'URL contiene
+     ?rt=<token> (link ricevuto via email). Altrimenti mostra
+     un campo per inserire/scansionare manualmente il codice.
      ══════════════════════════════════════════════════════════ -->
 <div id="citizen-view">
-  <div class="hdr">
-    <img src="https://drive.google.com/thumbnail?id=16Yh2nkcED-hnDSjjiZi67M7tUcOauQJh&sz=w200" alt="Logo">
-    <div class="hdr-title">قنصلية تونس ببولونيا</div>
-    <div class="hdr-title" style="font-size:13px;font-weight:600;">Consolato di Tunisia a Bologna</div>
-    <div class="hdr-sub">حجز موعد السحب | Prenota il ritiro</div>
+  <div class="hdr-wrap" style="position:relative;">
+    <button class="hdr-admin-btn" onclick="openAdmin()"
+      style="position:absolute;top:14px;left:14px;background:rgba(255,255,255,0.15);
+      border:0.5px solid rgba(255,255,255,0.3);color:#fff;border-radius:var(--radius-sm);
+      padding:6px 14px;font-size:13px;cursor:pointer;z-index:10;">
+      <i class="ti ti-settings"></i> Admin
+    </button>
+    <div class="hdr">
+      <img src="https://drive.google.com/thumbnail?id=16Yh2nkcED-hnDSjjiZi67M7tUcOauQJh&sz=w200" alt="Logo">
+      <div class="hdr-title">قنصلية تونس ببولونيا</div>
+      <div class="hdr-title" style="font-size:13px;font-weight:600;">Consolato di Tunisia a Bologna</div>
+      <div class="hdr-sub">حجز موعد السحب | Prenota il ritiro</div>
+    </div>
   </div>
-  <div class="cv-panel" id="cv-content">
+
+  <!-- Entry: inserimento/scansione manuale del codice (quando non si arriva da un link diretto) -->
+  <div class="cv-panel" id="cv-entry">
+    <div class="scan-box">
+      <div class="scan-icon"><i class="ti ti-qrcode"></i></div>
+      <div class="scan-title">أدخل رمز الوثيقة</div>
+      <div class="scan-sub">Inserisca il codice della sua pratica per prenotare il ritiro</div>
+      <input class="code-input" id="cv-code-input" type="text"
+        placeholder="CONS-BO-2026-BJ3-0045"
+        oninput="this.value=this.value.toUpperCase()"
+        onkeydown="if(event.key==='Enter')submitCitizenCode()">
+      <div class="scanner-wrap" id="scanner-cv">
+        <video id="video-cv" playsinline></video>
+        <canvas id="canvas-cv"></canvas>
+        <div class="scanner-line"></div>
+      </div>
+      <button class="btn btn-camera" onclick="avviaCamera('cv')" id="btn-cam-cv" style="margin-top:8px;">
+        <i class="ti ti-camera"></i> مسح بالكاميرا
+      </button>
+      <button class="btn btn-stop" onclick="fermaCamera('cv')" id="btn-stop-cv" style="display:none;margin-top:8px;">
+        <i class="ti ti-x"></i> إيقاف الكاميرا
+      </button>
+    </div>
+    <button class="btn btn-red" onclick="submitCitizenCode()">
+      <i class="ti ti-search"></i> متابعة / Continua
+    </button>
+    <div id="cv-entry-result"></div>
+  </div>
+
+  <div class="cv-panel" id="cv-content" style="display:none;">
     <div style="text-align:center;padding:30px 0;"><div class="spinner"></div></div>
   </div>
 </div>
 
-<div class="app" id="staff-app">
+<div class="app" id="staff-app" style="display:none;">
 
 <!-- Header -->
 <div class="hdr">
@@ -375,6 +418,11 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
   <div class="hdr-title">قنصلية تونس ببولونيا</div>
   <div class="hdr-title" style="font-size:13px;font-weight:600;">Consolato di Tunisia a Bologna</div>
   <div class="hdr-sub">تسليم الوثائق | Consegna Documenti</div>
+</div>
+<div style="padding:10px 20px 0;">
+  <button class="btn btn-outline" onclick="closeAdmin()" style="margin-top:0;">
+    <i class="ti ti-arrow-back"></i> رجوع لصفحة الحجز / Torna alla prenotazione
+  </button>
 </div>
 
 <!-- Tabs -->
@@ -656,6 +704,13 @@ body{font-family:var(--font);background:var(--bg);min-height:100vh;
   <div style="font-size:15px;font-weight:700;color:#1a1a2e;margin:22px 0 12px;">
     الحجوزات الحالية
   </div>
+  <div id="bookings-stats" class="stats-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+  <div class="filter-bar" style="margin-bottom:12px;">
+    <select id="filter-bookings" onchange="renderBookings()">
+      <option value="da_archiviare">⚠️ بحاجة للأرشفة فقط / Solo da archiviare</option>
+      <option value="tutti">الكل / Tutti</option>
+    </select>
+  </div>
   <button class="btn btn-outline" onclick="loadBookings()" style="margin-bottom:12px;">
     <i class="ti ti-refresh"></i> تحديث
   </button>
@@ -708,44 +763,78 @@ const MESI_IT = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio
 const GIORNI_AR = ['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 let cvDoc = null, cvSlotCfg = null, cvSelDate = null, cvSelTime = null;
 
-function checkCitizenMode(){
+function initCitizenFlow(){
   const params = new URLSearchParams(window.location.search);
   const rt = params.get('rt');
-  if(!rt) return false;
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('staff-app').style.display = 'none';
-  document.getElementById('citizen-view').style.display = 'block';
-  loadCitizenDoc(rt);
-  return true;
+  if(rt){
+    document.getElementById('cv-entry').style.display = 'none';
+    document.getElementById('cv-content').style.display = 'block';
+    loadCitizenDocByToken(rt);
+  }
+  // Se non c'è token, resta visibile la schermata di inserimento manuale (cv-entry),
+  // già mostrata di default nell'HTML.
 }
 
-async function loadCitizenDoc(codice){
+async function loadCitizenDocByToken(token){
   const content = document.getElementById('cv-content');
   try {
-    const r = await fetch(SCRIPT_URL + '?action=ritiro_get&codice=' + encodeURIComponent(codice) + '&_ts=' + Date.now(), { cache:'no-store' });
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_get_by_token&token=' + encodeURIComponent(token) + '&_ts=' + Date.now(), { cache:'no-store' });
     const d = await r.json();
-    if(!d.ok || !d.doc){
-      content.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i>
-        <div><div class="cv-ar">لم يُعثر على الوثيقة بهذا الرمز.</div>
-        <div>Documento non trovato con questo codice.</div></div></div>`;
-      return;
-    }
-    cvDoc = d.doc;
-    if(cvDoc.stato === 'consegnato'){
-      content.innerHTML = `<div class="alert alert-ok"><i class="ti ti-check"></i>
-        <div><div class="cv-ar">تم استلام هذه الوثيقة بالفعل.</div>
-        <div>Questo documento è già stato ritirato.</div></div></div>`;
-      return;
-    }
-    const cfgRes = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
-    const cfgData = await cfgRes.json();
-    cvSlotCfg = cfgData.ok ? cfgData.cfg : { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
-    renderCitizenView();
+    _handleCitizenDocResponse(d);
   } catch(e){
     content.innerHTML = `<div class="alert alert-err"><i class="ti ti-wifi-off"></i>
       <div><div class="cv-ar">خطأ في الاتصال. حاول مجدداً.</div>
       <div>Errore di connessione. Riprova.</div></div></div>`;
   }
+}
+
+async function submitCitizenCode(){
+  const codice = document.getElementById('cv-code-input').value.trim();
+  const resDiv = document.getElementById('cv-entry-result');
+  if(!codice) return;
+  resDiv.innerHTML = '<div class="alert alert-info"><div class="spinner"></div> جارٍ البحث...</div>';
+  try {
+    const r = await fetch(SCRIPT_URL + '?action=ritiro_get&codice=' + encodeURIComponent(codice) + '&_ts=' + Date.now(), { cache:'no-store' });
+    const d = await r.json();
+    if(!d.ok || !d.doc){
+      resDiv.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i>
+        <div><div class="cv-ar">لم يُعثر على الوثيقة بهذا الرمز.</div>
+        <div>Documento non trovato con questo codice.</div></div></div>`;
+      return;
+    }
+    document.getElementById('cv-entry').style.display = 'none';
+    document.getElementById('cv-content').style.display = 'block';
+    _handleCitizenDocResponse(d);
+  } catch(e){
+    resDiv.innerHTML = `<div class="alert alert-err"><i class="ti ti-wifi-off"></i>
+      <div><div class="cv-ar">خطأ في الاتصال. حاول مجدداً.</div>
+      <div>Errore di connessione. Riprova.</div></div></div>`;
+  }
+}
+
+async function _handleCitizenDocResponse(d){
+  const content = document.getElementById('cv-content');
+  if(!d.ok || !d.doc){
+    content.innerHTML = `<div class="alert alert-err"><i class="ti ti-alert-circle"></i>
+      <div><div class="cv-ar">${d.error || 'لم يُعثر على الوثيقة.'}</div>
+      <div>Documento non trovato.</div></div></div>`;
+    return;
+  }
+  cvDoc = d.doc;
+  if(cvDoc.stato === 'consegnato'){
+    content.innerHTML = `<div class="alert alert-ok"><i class="ti ti-check"></i>
+      <div><div class="cv-ar">تم استلام هذه الوثيقة بالفعل.</div>
+      <div>Questo documento è già stato ritirato.</div></div></div>`;
+    return;
+  }
+  try {
+    const cfgRes = await fetch(SCRIPT_URL + '?action=ritiro_slotcfg_get&_ts=' + Date.now(), { cache:'no-store' });
+    const cfgData = await cfgRes.json();
+    cvSlotCfg = cfgData.ok ? cfgData.cfg : { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
+  } catch(e){
+    cvSlotCfg = { start:'13:00', end:'14:30', duration:30, maxPerSlot:5 };
+  }
+  renderCitizenView();
 }
 
 function renderCitizenView(){
@@ -932,27 +1021,60 @@ async function salvaSlotCfg(){
   }
 }
 
+let cachedBookings = [];
+
 async function loadBookings(){
   const list = document.getElementById('bookings-list');
   list.innerHTML = '<div style="text-align:center;padding:20px;"><div class="spinner"></div></div>';
   try {
     const r = await fetch(SCRIPT_URL + '?action=ritiro_bookings&_ts=' + Date.now(), { cache:'no-store' });
     const d = await r.json();
-    const bookings = d.ok ? (d.bookings||[]) : [];
-    if(!bookings.length){ list.innerHTML = '<div class="empty"><i class="ti ti-calendar-off"></i>لا توجد حجوزات</div>'; return; }
-    bookings.sort((a,b)=> (a.data_prenotata+a.ora_prenotata).localeCompare(b.data_prenotata+b.ora_prenotata));
-    list.innerHTML = bookings.map(b => `
-      <div class="doc-item">
-        <div class="doc-code">${b.codice.split('-').pop()}</div>
-        <div class="doc-info">
-          <div class="doc-name">${b.nome||''}</div>
-          <div class="doc-meta">${b.data_prenotata} — ${b.ora_prenotata}</div>
-        </div>
-        <div class="doc-pos">${b.stato==='consegnato'?'✅':'⏳'}</div>
-      </div>`).join('');
+    cachedBookings = d.ok ? (d.bookings||[]) : [];
+    renderBookings();
   } catch(e){
     list.innerHTML = '<div class="alert alert-err"><i class="ti ti-wifi-off"></i> خطأ في الاتصال</div>';
   }
+}
+
+function renderBookings(){
+  const list = document.getElementById('bookings-list');
+  const statsBox = document.getElementById('bookings-stats');
+  const filtro = document.getElementById('filter-bookings').value;
+
+  // "غير مؤرشف بعد" = لا يزال بدون اسم أو بدون موضع، أي لم يمرّ بعد
+  // من قِبَل الموظف على أرشفة الوثيقة الفعلية.
+  const daArchiviare = cachedBookings.filter(b => !b.nome || !b.posizione);
+
+  statsBox.innerHTML = `
+    <div class="stat totale">
+      <div class="stat-n">${cachedBookings.length}</div>
+      <div class="stat-l">مجموع الحجوزات</div>
+    </div>
+    <div class="stat attesa">
+      <div class="stat-n">${daArchiviare.length}</div>
+      <div class="stat-l">⚠️ بحاجة للأرشفة</div>
+    </div>`;
+
+  const bookings = (filtro === 'da_archiviare' ? daArchiviare : cachedBookings).slice();
+  if(!bookings.length){
+    list.innerHTML = filtro === 'da_archiviare'
+      ? '<div class="empty"><i class="ti ti-check"></i>كل الحجوزات مؤرشفة ✅</div>'
+      : '<div class="empty"><i class="ti ti-calendar-off"></i>لا توجد حجوزات</div>';
+    return;
+  }
+  bookings.sort((a,b)=> (a.data_prenotata+a.ora_prenotata).localeCompare(b.data_prenotata+b.ora_prenotata));
+  list.innerHTML = bookings.map(b => {
+    const nonArchiviato = !b.nome || !b.posizione;
+    return `
+      <div class="doc-item" style="${nonArchiviato ? 'border-color:var(--orange);background:var(--orange-light);' : ''}">
+        <div class="doc-code">${b.codice.split('-').pop()}</div>
+        <div class="doc-info">
+          <div class="doc-name">${b.nome || (nonArchiviato ? '⚠️ لم يُؤرشف بعد / Da archiviare' : '')}</div>
+          <div class="doc-meta">${b.data_prenotata} — ${b.ora_prenotata}${b.posizione ? ' · ' + b.posizione : ''}</div>
+        </div>
+        <div class="doc-pos">${b.stato==='consegnato'?'✅':(nonArchiviato?'⚠️':'⏳')}</div>
+      </div>`;
+  }).join('');
 }
 
 // ── TABS ──────────────────────────────────────────────────────
@@ -1469,6 +1591,10 @@ async function avviaCamera(id) {
           document.getElementById('edit-search-input').value = val;
           fermaCamera('edit');
           cercaPerModifica();
+        } else if(id === 'cv') {
+          document.getElementById('cv-code-input').value = val;
+          fermaCamera('cv');
+          submitCitizenCode();
         }
       }
     }, 200);
@@ -1494,8 +1620,24 @@ function fermaCamera(id) {
   if(btnCam)  btnCam.style.display  = '';
 }
 
-// ── LOGIN ─────────────────────────────────────────────────────
+// ── ADMIN / LOGIN ────────────────────────────────────────────
 let isAuthenticated = false;
+
+function openAdmin(){
+  document.getElementById('login-pwd').value = '';
+  document.getElementById('login-err').style.display = 'none';
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('login-pwd').focus();
+}
+
+function chiudiLoginAdmin(){
+  document.getElementById('login-screen').classList.add('hidden');
+}
+
+function closeAdmin(){
+  document.getElementById('staff-app').style.display = 'none';
+  document.getElementById('citizen-view').style.display = 'block';
+}
 
 async function verificaLogin() {
   const pwd = document.getElementById('login-pwd').value;
@@ -1508,6 +1650,8 @@ async function verificaLogin() {
     if (d.ok) {
       isAuthenticated = true;
       document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('citizen-view').style.display = 'none';
+      document.getElementById('staff-app').style.display = 'block';
       loadDocs();
     } else {
       err.style.display = 'block';
@@ -1652,9 +1796,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ── INIT ──────────────────────────────────────────────────────
-if(!checkCitizenMode()){
-  loadDocs();
-}
+initCitizenFlow();
 
 // Abilita bottone camera step2 quando step1 è completato
 const _origConfermaPosizione = confermaPosizione;
