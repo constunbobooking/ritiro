@@ -1858,11 +1858,23 @@ function getSignatureData(codice) {
   return state.canvas.toDataURL('image/png');
 }
 
-// ── SERVICE WORKER ────────────────────────────────────────────
+// ── SERVICE WORKER: RIMOSSO ──────────────────────────────────
+// FIX: il Service Worker (cache offline a livello di browser) era una
+// possibile causa dei 25-30 secondi di attesa dopo il click del link —
+// intercetta le richieste di rete in modo invisibile, indipendentemente
+// da qualunque protezione anti-cache già messa sulle singole fetch().
+// Non serve funzionamento offline per questa pagina, quindi lo eliminiamo
+// e disinstalliamo attivamente qualunque versione già installata nei
+// browser di chi ha visitato la pagina prima di questa correzione
+// (rimuovere solo la riga di registrazione non basterebbe: un Service
+// Worker già installato continua a girare finché non viene disinstallato).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js')
-    .then(() => console.log('✅ SW registrato'))
-    .catch(e => console.log('SW error:', e));
+  navigator.serviceWorker.getRegistrations().then(regs => {
+    regs.forEach(reg => reg.unregister());
+  }).catch(e => console.log('SW unregister error:', e));
+  if ('caches' in window) {
+    caches.keys().then(names => names.forEach(n => caches.delete(n)));
+  }
 }
 
 // ── INIT ──────────────────────────────────────────────────────
