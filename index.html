@@ -1591,8 +1591,18 @@ async function segnaConsegnato(codice) {
     let d;
     try { d = JSON.parse(text); } catch(e) { d = { ok: true }; }
     if(d.ok || r.ok) {
-      document.getElementById('scan-result').innerHTML =
-        `<div class="alert alert-ok"><i class="ti ti-check"></i> تمّ تسجيل التسليم والتوقيع بنجاح! ✅</div>`;
+      if(d.firma_salvata === false){
+        // FIX: prima l'errore di salvataggio firma veniva nascosto — lo stato
+        // risultava comunque "consegnato" ma la firma non era mai salvata,
+        // senza che nessuno se ne accorgesse.
+        document.getElementById('scan-result').innerHTML =
+          `<div class="alert alert-err"><i class="ti ti-alert-triangle"></i>
+            تمّ تسجيل التسليم لكن حفظ التوقيع فشل: ${d.errore_firma||'خطأ غير معروف'}<br>
+            Consegna registrata ma la firma NON è stata salvata: ${d.errore_firma||'errore sconosciuto'}</div>`;
+      } else {
+        document.getElementById('scan-result').innerHTML =
+          `<div class="alert alert-ok"><i class="ti ti-check"></i> تمّ تسجيل التسليم والتوقيع بنجاح! ✅</div>`;
+      }
       document.getElementById('scan-input').value='';
     } else {
       alert('خطأ: ' + (d.error||'Errore'));
