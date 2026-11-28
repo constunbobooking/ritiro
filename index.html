@@ -1653,7 +1653,8 @@ async function avviaCamera(id) {
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const code = jsQR(imageData.data, imageData.width, imageData.height);
       if(code) {
-        const val = code.data.toUpperCase();
+                let val = code.data.toUpperCase();
+        const mCod = val.match(/CONS-BO-\d{4}-[A-Z0-9]{3}-\d+/); if(mCod) val = mCod[0];   // 28/11/2026: QR con link (stato pratica)
         // Inserisce il valore nel campo corretto
         if(id === 'scan') {
           document.getElementById('scan-input').value = val;
